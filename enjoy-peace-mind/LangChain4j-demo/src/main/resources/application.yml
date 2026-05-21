@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: LangChain4j-demo
+  redis:
+    password: ${REDIS_PASSWORD}
+    host: ${REDIS_HOST:82.157.30.217}
+    port: ${REDIS_PORT:6379}
+    database: ${REDIS_DB:0}
+    timeout: 1800000
+    lettuce:
+      pool:
+        max-active: 20
+        max-wait: -1
+        max-idle: 5
+        min-idle: 0
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD}
+    url: jdbc:mysql://${DB_HOST:82.157.30.217}:${DB_PORT:3306}/${DB_NAME:dbtest}
+  mqtt:
+    url: tcp://${MQTT_HOST:82.157.30.217}:${MQTT_PORT:1883}
+    username: ${MQTT_USER:admin}
+    password: ${MQTT_PASSWORD}
+    client:
+      id: provider-id
+    default:
+      topic: esp32/reception/response/#
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+  type-aliases-package: com.hip.langchain4jdemo.pojo
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      id-type: auto
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.hip.langchain4jdemo.controller
+
+hip:
+  rag: ${RAG_PATH:/home/ubuntu/upload/rag}
+  jwt:
+    admin-secret-key: ${JWT_SECRET_KEY}
+    admin-ttl: 7200000
+
+server:
+  port: 8081
+
+# 百度 API 配置
+baidu:
+  api:
+    # 请替换为实际的 API Key
+    key: ${BAIDU_API_KEY}
+    # 请替换为实际的 Secret Key
+    secret: ${BAIDU_SECRET_KEY}

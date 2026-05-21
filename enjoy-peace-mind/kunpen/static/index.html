@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>"居无忧"聋哑人智能生活助理</title>
+
+  <!-- 引入 Paho-MQTT 客户端库 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #000;
+      color: #0ff;
+      font-family: 'Orbitron', 'Courier New', monospace;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+
+    /* -----------------------------
+       扫描网格背景（轻量替代粒子）
+    ----------------------------- */
+    .grid-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    /* -----------------------------
+       四边扫描光带（脉冲+渐变）
+    ----------------------------- */
+    .border-bar {
+      position: absolute;
+      z-index: 10;
+      opacity: 0.8;
+      filter: brightness(1.2) drop-shadow(0 0 8px #0ff);
+    }
+
+    .top-bar {
+      top: 0; left: -100%; width: 100%; height: 20px;
+      background: linear-gradient(90deg, transparent, #00ffff, transparent);
+      animation: scan-right 3s ease-in-out infinite;
+    }
+    .right-bar {
+      right: 0; top: -100%; width: 20px; height: 100%;
+      background: linear-gradient(180deg, transparent, #00aaff, transparent);
+      animation: scan-down 3s ease-in-out infinite 0.75s;
+    }
+    .bottom-bar {
+      bottom: 0; right: -100%; width: 100%; height: 20px;
+      background: linear-gradient(90deg, transparent, #0077ff, transparent);
+      animation: scan-left 3s ease-in-out infinite 1.5s;
+    }
+    .left-bar {
+      left: 0; bottom: -100%; width: 20px; height: 100%;
+      background: linear-gradient(0deg, transparent, #00bbff, transparent);
+      animation: scan-up 3s ease-in-out infinite 2.25s;
+    }
+
+    @keyframes scan-right {
+      0% { transform: translateX(-100%); }
+      50%, 100% { transform: translateX(100%); }
+    }
+    @keyframes scan-down {
+      0% { transform: translateY(-100%); }
+      50%, 100% { transform: translateY(100%); }
+    }
+    @keyframes scan-left {
+      0% { transform: translateX(100%); }
+      50%, 100% { transform: translateX(-100%); }
+    }
+    @keyframes scan-up {
+      0% { transform: translateY(100%); }
+      50%, 100% { transform: translateY(-100%); }
+    }
+
+    /* -----------------------------
+       滚动文字容器
+    ----------------------------- */
+    .marquee-container {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 300px;
+      font-weight: 800;
+      text-transform: uppercase;
+      transform: translateY(-50%);
+      z-index: 2;
+      letter-spacing: 10px;
+    }
+
+    .marquee-content {
+      display: inline-block;
+      color: #00ffff;
+      text-shadow:
+        0 0 10px rgba(0, 255, 255, 0.6),
+        0 0 20px rgba(0, 255, 255, 0.4),
+        0 0 30px rgba(0, 255, 255, 0.2),
+        0 0 40px #00ffff;
+      animation: marquee-scroll 12s linear infinite;
+      font-family: 'Orbitron', monospace;
+    }
+
+    @keyframes marquee-scroll {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* -----------------------------
+       状态指示灯
+    ----------------------------- */
+    .status-light {
+      position: absolute;
+      right: 30px;
+      top: 30px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background-color: #333;
+      box-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+      z-index: 100;
+    }
+
+    .status-light.connected {
+      background-color: #0f0;
+      box-shadow: 0 0 15px rgba(0, 255, 0, 0.8);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.2); opacity: 0.7; }
+    }
+
+    /* -----------------------------
+       字体加载
+    ----------------------------- */
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap');
+  </style>
+</head>
+
+<body>
+  <!-- 扫描网格背景 -->
+  <div class="grid-overlay"></div>
+
+  <!-- 四边扫描光带 -->
+  <div class="border-bar top-bar"></div>
+  <div class="border-bar right-bar"></div>
+  <div class="border-bar bottom-bar"></div>
+  <div class="border-bar left-bar"></div>
+
+  <!-- 滚动文字 -->
+  <div class="marquee-container">
+    <div class="marquee-content" id="marqueeText">
+      "居无忧"聋哑人智能生活助理
+    </div>
+  </div>
+
+  <!-- 状态灯 -->
+  <div class="status-light" id="statusLight"></div>
+
+  <script>
+    // ============ MQTT 配置 ============
+    const HOST = '82.157.30.217';
+    const PORT = 8083;
+    const USERNAME = 'admin';
+    const PASSWORD = 'public';
+    const CLIENT_ID = 'web_client_' + Math.random().toString(16).substr(2, 8);
+
+    const client = new Paho.MQTT.Client(HOST, PORT, CLIENT_ID);
+
+    client.connect({
+      userName: USERNAME,
+      password: PASSWORD,
+      onSuccess: onConnect,
+      onFailure: onFailure,
+      useSSL: false,
+      timeout: 10
+    });
+
+    function onConnect() {
+      console.log("✅ MQTT 连接成功");
+      document.getElementById('statusLight').classList.add('connected');
+      client.subscribe("device/screen");
+      client.subscribe("device/vocality");
+      updateMarquee("系统就绪 | 居无忧智能助理启动中...");
+    }
+
+    function onFailure(message) {
+      console.error("❌ MQTT 连接失败:", message.errorMessage);
+      const light = document.getElementById('statusLight');
+      light.style.backgroundColor = '#f00';
+      light.style.boxShadow = '0 0 15px rgba(255, 0, 0, 0.8)';
+      updateMarquee("⚠️ 网络异常：MQTT连接失败");
+    }
+
+    client.onMessageArrived = function (message) {
+      console.log(`📩 收到消息: ${message.payloadString}`);
+      let textToShow = "未知消息";
+      try {
+        const data = JSON.parse(message.payloadString);
+        if (data.text && typeof data.text === 'string') {
+          textToShow = data.text.toUpperCase();
+        } else {
+          textToShow = message.payloadString.substring(0, 60).toUpperCase();
+        }
+      } catch (e) {
+        textToShow = message.payloadString.substring(0, 60).toUpperCase();
+      }
+      updateMarquee(textToShow);
+    };
+
+    // 轻量级更新：仅修改文本，不重置动画
+    function updateMarquee(text) {
+      document.getElementById('marqueeText').textContent = text;
+    }
+
+    // 初始欢迎语
+    setTimeout(() => {
+      updateMarquee("居无忧智能助理");
+    }, 1000);
+  </script>
+
+</body>
+</html>

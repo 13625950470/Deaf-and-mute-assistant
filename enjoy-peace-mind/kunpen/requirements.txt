@@ -1,0 +1,22 @@
+# 核心依赖
+paho-mqtt
+flask
+
+# 语音和音频
+sounddevice
+numpy
+
+# 百度AI
+baidu-aip
+chardet
+
+# 计算机视觉
+opencv-python
+mediapipe
+
+# 图像处理
+Pillow
+
+# 工具
+psutil
+python-dotenv

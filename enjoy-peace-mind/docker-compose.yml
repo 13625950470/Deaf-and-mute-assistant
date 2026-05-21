@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # MySQL 数据库
+  mysql:
+    image: mysql:8.0
+    container_name: smart-home-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: dbtest
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - smart-home-net
+    command: --default-authentication-plugin=mysql_native_password
+
+  # Redis 缓存
+  redis:
+    image: redis:6.2
+    container_name: smart-home-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass redis_password
+    volumes:
+      - redis_data:/data
+    networks:
+      - smart-home-net
+
+  # MQTT Broker (EMQX)
+  emqx:
+    image: emqx/emqx:5.0.26
+    container_name: smart-home-emqx
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "8883:8883"
+      - "18083:18083"
+    networks:
+      - smart-home-net
+
+  # Java 后端 (LangChain4j-demo)
+  backend:
+    build: ./LangChain4j-demo
+    container_name: smart-home-backend
+    ports:
+      - "8081:8081"
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=root_password
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=redis_password
+      - MQTT_HOST=emqx
+      - MQTT_PORT=1883
+      - MQTT_USER=admin
+      - MQTT_PASSWORD=public
+    depends_on:
+      - mysql
+      - redis
+      - emqx
+    networks:
+      - smart-home-net
+
+  # Python 服务 (kunpen)
+  kunpen:
+    build: ./kunpen
+    container_name: smart-home-kunpen
+    ports:
+      - "5000:5000"
+    environment:
+      - MQTT_BROKER=emqx
+      - MQTT_PORT=1883
+      - HTTP_PORT=5000
+    depends_on:
+      - emqx
+    networks:
+      - smart-home-net
+
+networks:
+  smart-home-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:

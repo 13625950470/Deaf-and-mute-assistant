@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hip.langchain4jdemo.mapper.DataMapper">
+
+    <resultMap id="BaseResultMap" type="com.hip.langchain4jdemo.pojo.Data">
+            <id property="id" column="id" jdbcType="INTEGER"/>
+            <result property="temperature" column="temperature" jdbcType="DECIMAL"/>
+            <result property="humidity" column="humidity" jdbcType="DECIMAL"/>
+            <result property="luminance" column="luminance" jdbcType="DECIMAL"/>
+            <result property="macaddress" column="macAddress" jdbcType="CHAR"/>
+            <result property="lat" column="lat" jdbcType="DOUBLE"/>
+            <result property="n" column="n" jdbcType="CHAR"/>
+            <result property="lon" column="lon" jdbcType="DOUBLE"/>
+            <result property="e" column="e" jdbcType="CHAR"/>
+            <result property="spd" column="spd" jdbcType="DOUBLE"/>
+            <result property="cog" column="cog" jdbcType="CHAR"/>
+            <result property="batV" column="bat_v" jdbcType="DECIMAL"/>
+            <result property="utcdate" column="utcdate" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,temperature,humidity,
+        luminance,macAddress,lat,
+        n,lon,e,
+        spd,cog,bat_v,
+        utcdate
+    </sql>
+</mapper>
